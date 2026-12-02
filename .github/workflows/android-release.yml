@@ -135,7 +135,7 @@ jobs:
           SSH_HOST: ${{ secrets.ALIYUN_HOST || '8.148.205.221' }}
           SSH_USER: ${{ secrets.ALIYUN_USER || 'deploy' }}
           SSH_PORT: ${{ secrets.SSH_PORT || '22' }}
-          REMOTE_PATH: ${{ secrets.REMOTE_PATH || '/home/deploy/downloads/dietai-agent-latest.apk' }}
+          REMOTE_PATH: ${{ secrets.REMOTE_PATH || '/var/www/downloads/dietai-agent-latest.apk' }}
         run: |
           REMOTE_DIR="$(dirname "$REMOTE_PATH")"
           ssh -p "$SSH_PORT" -i ~/.ssh/id_ed25519 -o BatchMode=yes \

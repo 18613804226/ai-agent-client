@@ -68,7 +68,7 @@ jobs:
           SSH_HOST: ${{ secrets.ALIYUN_HOST }}
           SSH_USER: ${{ secrets.ALIYUN_USER }}
           SSH_PORT: ${{ secrets.ALIYUN_PORT || 22 }}
-          REMOTE_DIR: /home/deploy/ai-agent-web
+          REMOTE_DIR: /var/www/ai-agent-web
         run: |
           if [ ! -f dist/index.html ]; then
             echo "::error::dist/index.html not found; aborting deploy to avoid wiping $REMOTE_DIR." >&2
@@ -85,20 +85,15 @@ jobs:
               dist/ "$SSH_USER@$SSH_HOST:$REMOTE_DIR/"
           else
             echo "::warning::Remote host does not have rsync installed; falling back to staging-dir tar swap."
-            STAGING_DIR="${REMOTE_DIR}.staging.$$"
-            BACKUP_DIR="${REMOTE_DIR}.prev.$$"
+            STAGING_NAME=".staging.$$"
+            STAGING_DIR="$REMOTE_DIR/$STAGING_NAME"
             ssh $SSH_OPTS "$SSH_USER@$SSH_HOST" "rm -rf '$STAGING_DIR' && mkdir -p '$STAGING_DIR'"
             tar -czf - -C dist . | ssh $SSH_OPTS "$SSH_USER@$SSH_HOST" "tar -xzf - -C '$STAGING_DIR'"
             ssh $SSH_OPTS "$SSH_USER@$SSH_HOST" "set -e
               test -f '$STAGING_DIR/index.html'
-              chmod 755 '$STAGING_DIR'
-              rm -rf '$BACKUP_DIR'
-              mv '$REMOTE_DIR' '$BACKUP_DIR'
-              if ! mv '$STAGING_DIR' '$REMOTE_DIR'; then
-                mv '$BACKUP_DIR' '$REMOTE_DIR'
-                exit 1
-              fi
-              rm -rf '$BACKUP_DIR'"
+              find '$REMOTE_DIR' -mindepth 1 -maxdepth 1 ! -name '$STAGING_NAME' -exec rm -rf -- {} +
+              find '$STAGING_DIR' -mindepth 1 -maxdepth 1 -exec mv -t '$REMOTE_DIR' -- {} +
+              rmdir '$STAGING_DIR'"
           fi
           # 不加 `| head`：Actions 的 bash 开了 pipefail，head 提前退出会让
           # ls 收 SIGPIPE 返回 141，部署成功却被判失败。
